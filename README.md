@@ -6,14 +6,15 @@ Zero-dependency Python CLI to audit whether a website (WordPress, static site, o
 
 Most SEO tools check Googlebot rendering with a full headless browser. AI retrieval bots (`GPTBot`, `ClaudeBot`, `PerplexityBot`, `OAI-SearchBot`) often do **not** execute heavy client-side JavaScript—if your site serves an empty `<div id="root"></div>` or blocks AI user-agents in `robots.txt`, answer engines see nothing.
 
-`ai-readiness-check` fetches raw HTTP responses (no JS execution) and checks 6 fundamentals:
+`ai-readiness-check` fetches raw HTTP responses (no JS execution) and checks 7 fundamentals:
 
-1. **`robots.txt`** — Verifies `GPTBot`, `OAI-SearchBot`, `ChatGPT-User`, `ClaudeBot`, `PerplexityBot`, and `Google-Extended` are not blocked.
-2. **`/llms.txt`** — Checks existence, plain-text/markdown `Content-Type` (catches SPA HTML fallbacks), heading, and curated links.
-3. **`/sitemap.xml`** — Verifies valid XML and counts `<loc>` entries.
-4. **Raw HTML visibility (SSR/SSG)** — Ensures `<h1>` and visible body copy exist in the initial HTML without JavaScript.
-5. **Metadata** — Checks `<title>`, `<meta name="description">`, and `<link rel="canonical">`.
-6. **JSON-LD (`Schema.org`)** — Parses `application/ld+json` blocks and lists detected `@type` entities (`Organization`, `Service`, `Product`, `FAQPage`, etc.).
+1. **`robots.txt`** — Verifies `GPTBot`, `OAI-SearchBot`, `ChatGPT-User`, `ClaudeBot`, `PerplexityBot`, `Google-Extended`, `Applebot-Extended`, and `CCBot` are not blocked.
+2. **Live AI Bot WAF/CDN Access (`ai_bot_access`)** — Actively probes the target URL with `GPTBot`, `OAI-SearchBot`, `ClaudeBot`, and `PerplexityBot` User-Agents to catch silent Cloudflare AI Crawl Control / WAF `403` blocks that override `robots.txt`.
+3. **`/llms.txt`** — Checks existence, plain-text/markdown `Content-Type` (catches SPA HTML fallbacks), heading, and curated links.
+4. **`/sitemap.xml`** — Verifies valid XML and counts `<loc>` entries.
+5. **Raw HTML visibility (SSR/SSG)** — Ensures `<h1>` and visible body copy exist in the initial HTML without JavaScript.
+6. **Metadata** — Checks `<title>`, `<meta name="description">`, and `<link rel="canonical">`.
+7. **JSON-LD (`Schema.org`)** — Parses `application/ld+json` blocks and lists detected `@type` entities (`Organization`, `Service`, `Product`, `FAQPage`, etc.).
 
 ## Usage
 

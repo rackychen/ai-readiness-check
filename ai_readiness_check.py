@@ -24,9 +24,18 @@ AI_CRAWLERS = (
     "ClaudeBot",
     "PerplexityBot",
     "Google-Extended",
+    "Applebot-Extended",
+    "CCBot",
 )
 
-USER_AGENT = "ai-readiness-check/0.1 (+https://github.com/rackychen/ai-readiness-check)"
+LIVE_BOT_PROBES = (
+    ("GPTBot", "Mozilla/5.0 AppleWebKit/537.36 (KHTML, like Gecko); compatible; GPTBot/1.4; +https://openai.com/gptbot"),
+    ("OAI-SearchBot", "Mozilla/5.0 (compatible; OAI-SearchBot/1.0; +https://openai.com/searchbot)"),
+    ("ClaudeBot", "Mozilla/5.0 AppleWebKit/537.36 (KHTML, like Gecko; compatible; ClaudeBot/1.0; +claudebot@anthropic.com)"),
+    ("PerplexityBot", "Mozilla/5.0 (compatible; PerplexityBot/1.0; +https://perplexity.ai/perplexitybot)"),
+)
+
+USER_AGENT = "ai-readiness-check/0.2 (+https://github.com/rackychen/ai-readiness-check)"
 
 
 @dataclass
@@ -97,8 +106,8 @@ class _HtmlInspector(html.parser.HTMLParser):
             self.text_parts.append(stripped)
 
 
-def fetch(url: str, timeout: int = 12) -> tuple[int, dict[str, str], str]:
-    req = urllib.request.Request(url, headers={"User-Agent": USER_AGENT})
+def fetch(url: str, timeout: int = 12, user_agent: str = USER_AGENT) -> tuple[int, dict[str, str], str]:
+    req = urllib.request.Request(url, headers={"User-Agent": user_agent})
     try:
         with urllib.request.urlopen(req, timeout=timeout) as resp:
             headers = {k.lower(): v for k, v in resp.headers.items()}
@@ -248,6 +257,31 @@ def check_html_page(url: str) -> list[CheckResult]:
     return results
 
 
+def check_ai_bot_access(url: str) -> CheckResult:
+    """Probe target URL with real AI bot UAs to detect WAF/Cloudflare 403 blocks overriding robots.txt."""
+    blocked: list[str] = []
+    for bot_name, ua in LIVE_BOT_PROBES:
+        code, _, body = fetch(url, user_agent=ua)
+        lower_head = body[:1000].lower()
+        is_challenge = (
+            "just a moment" in lower_head
+            or "your request was blocked" in lower_head
+            or "cf-mitigated" in lower_head
+        )
+        if code != 200 or is_challenge:
+            reason = f"{code}/challenge" if is_challenge else str(code)
+            blocked.append(f"{bot_name}({reason})")
+
+    if blocked:
+        return CheckResult(
+            "ai_bot_access",
+            "FAIL",
+            f"Blocked/failed under AI bot UAs (check Cloudflare AI Crawl Control / WAF): {', '.join(blocked)}",
+        )
+    names = ", ".join(name for name, _ in LIVE_BOT_PROBES)
+    return CheckResult("ai_bot_access", "PASS", f"All {len(LIVE_BOT_PROBES)} AI bot UAs returned HTTP 200 ({names})")
+
+
 def audit_url(target_url: str) -> dict[str, Any]:
     parsed = urllib.parse.urlparse(target_url)
     if not parsed.scheme:
@@ -257,6 +291,7 @@ def audit_url(target_url: str) -> dict[str, Any]:
 
     checks = [
         check_robots(origin),
+        check_ai_bot_access(target_url),
         check_llms_txt(origin),
         check_sitemap(origin),
         *check_html_page(target_url),
